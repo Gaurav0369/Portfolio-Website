@@ -1,6 +1,25 @@
 export type IconKey =
+  | 'python'
+  | 'pytorch'
+  | 'huggingface'
+  | 'opencv'
+  | 'sklearn'
+  | 'pydantic'
+  | 'langchain'
+  | 'langgraph'
+  | 'ollama'
+  | 'fastapi'
+  | 'docker'
+  | 'aws'
+  | 'linux'
+  | 'git'
+  | 'sql'
+  | 'yolo'
+  | 'mcp'
+  | 'truenas'
+  | 'nextcloud'
+  | 'immich'
   | 'sparkles'
-  | 'brain'
   | 'bot'
   | 'workflow'
   | 'wrench'
@@ -9,9 +28,6 @@ export type IconKey =
   | 'cpu'
   | 'layers'
   | 'shield'
-  | 'shieldCheck'
-  | 'shieldAlert'
-  | 'terminal'
   | 'message'
   | 'zap'
   | 'server'
@@ -19,43 +35,13 @@ export type IconKey =
   | 'video'
   | 'audio'
   | 'wand'
-  | 'flame'
   | 'eye'
-  | 'scan'
-  | 'code'
   | 'database'
-  | 'cloud'
-  | 'container'
-  | 'git'
-  | 'gauge'
-  | 'hardDrive'
-  | 'lock'
-  | 'sprout'
-  | 'trending'
-  | 'users'
-  | 'clock'
-  | 'target'
-  | 'cctv'
-  | 'wallet'
   | 'activity'
-  | 'userCheck'
-  | 'graduation'
-  | 'briefcase'
-  | 'folder'
-  | 'book'
-  | 'award'
-  | 'network'
-  | 'microscope'
-
-export interface HighlightItem {
-  text: string
-  icon: IconKey
-}
 
 export interface NodeMetric {
   label: string
   value: string
-  icon: IconKey
 }
 
 export interface NodeLink {
@@ -70,7 +56,6 @@ export interface SkillItem {
 
 export interface SkillGroup {
   title: string
-  icon: IconKey
   items: SkillItem[]
 }
 
@@ -79,11 +64,9 @@ export interface PortfolioNode {
   title: string
   roleOrType: string
   year: string
-  icon: IconKey
-  summary?: string
-  highlights: HighlightItem[]
+  highlights: string[]
   metrics?: NodeMetric[]
-  stack?: SkillItem[]
+  tech?: SkillItem[]
   links?: NodeLink[]
 }
 
@@ -91,10 +74,6 @@ export interface PortfolioSector {
   id: string
   index: string
   navLabel: string
-  bannerTitle: string
-  subtitle: string
-  icon: IconKey
-  accentHex: string
   isHero?: boolean
   nodes: PortfolioNode[]
 }
@@ -107,7 +86,6 @@ export interface ContactLinkItem {
   ariaLabel: string
   value: string
   external?: boolean
-  accentClass: string
 }
 
 const CONTACT_EMAIL = 'gauravch2261@gmail.com'
@@ -115,48 +93,35 @@ const EMAIL_SUBJECT = 'Portfolio Inquiry & Updated Resume Request'
 const EMAIL_BODY = [
   'Hi Gaurav,',
   '',
-  'I came across your portfolio and would love to learn more about your work and experience.',
-  'Could you please share your updated resume and any additional details?',
+  'I saw your portfolio and would love to learn more and see your updated resume.',
   '',
   'Name:',
-  'Company / Role (optional):',
+  'Role / Company:',
   '',
   'Thanks!',
 ].join('\n')
 
-const MAILTO_HREF = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
-  EMAIL_SUBJECT
-)}&body=${encodeURIComponent(EMAIL_BODY)}`
+export const EMAIL_TEMPLATE = {
+  to: CONTACT_EMAIL,
+  subject: EMAIL_SUBJECT,
+  body: EMAIL_BODY,
+} as const
+
+export function buildMailtoHref(to: string, subject: string, body: string) {
+  return `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+}
+
+export function buildGmailHref(to: string, subject: string, body: string) {
+  return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+    to
+  )}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+}
 
 export const PORTFOLIO_PROFILE = {
   name: 'Gaurav Chauhan',
-  labTitle: 'GAURAV / AI LAB',
   role: 'AI Engineer',
-  roleTagline: 'Production LLMs · Agentic AI · MCP · GenAI Workflows',
   summary:
-    'AI Engineer building production LLM systems for real users, autonomous agentic AI, MCP tool ecosystems, fine-tuning, and reliable AI workflows — alongside inference of open-source models and GenAI workflows across image, video, sound, and ComfyUI.',
-  highlights: [
-    {
-      text: 'Production LLM assistants & recommendation APIs serving real users at scale.',
-      icon: 'message' as IconKey,
-    },
-    {
-      text: 'Autonomous agentic AI with PydanticAI, FastMCP, dynamic MCP discovery & HITL approvals.',
-      icon: 'bot' as IconKey,
-    },
-    {
-      text: 'Fine-tuning & distillation of open-source models (LoRA, Gemma) for low-compute inference.',
-      icon: 'cpu' as IconKey,
-    },
-    {
-      text: 'Multimodal GenAI workflows across image, video, sound, and ComfyUI pipelines.',
-      icon: 'wand' as IconKey,
-    },
-    {
-      text: 'End-to-end delivery: ETL pipelines, FastAPI, computer vision, Docker, AWS & Linux.',
-      icon: 'layers' as IconKey,
-    },
-  ],
+    'Production LLMs, agentic AI, MCP, fine-tuning, open-source inference & GenAI workflows (image, video, sound, ComfyUI).',
   email: CONTACT_EMAIL,
   githubUrl: 'https://github.com/Gaurav0369',
   linkedinUrl: 'https://www.linkedin.com/in/gauravch0369/',
@@ -165,68 +130,56 @@ export const PORTFOLIO_PROFILE = {
 
 export const SKILL_GROUPS: SkillGroup[] = [
   {
-    title: 'AI & LLM Systems',
-    icon: 'brain',
+    title: 'AI & LLMs',
     items: [
-      { name: 'Generative AI', icon: 'sparkles' },
-      { name: 'AI Agents', icon: 'bot' },
-      { name: 'Agentic AI', icon: 'workflow' },
-      { name: 'MCP', icon: 'wrench' },
+      { name: 'GenAI', icon: 'sparkles' },
+      { name: 'Agents', icon: 'bot' },
+      { name: 'MCP', icon: 'mcp' },
       { name: 'RAG', icon: 'search' },
-      { name: 'Tool Calling', icon: 'terminal' },
       { name: 'Fine-Tuning', icon: 'sliders' },
       { name: 'LoRA', icon: 'cpu' },
-      { name: 'Model Distillation', icon: 'layers' },
-      { name: 'Prompt Engineering', icon: 'message' },
-      { name: 'Multimodal AI', icon: 'eye' },
-      { name: 'AI Workflows', icon: 'zap' },
+      { name: 'Distillation', icon: 'layers' },
       { name: 'AI Security', icon: 'shield' },
+      { name: 'Prompting', icon: 'message' },
     ],
   },
   {
-    title: 'Inference & GenAI Media',
-    icon: 'wand',
+    title: 'Inference & Media',
     items: [
-      { name: 'Open-Source Inference', icon: 'cpu' },
-      { name: 'Ollama', icon: 'server' },
+      { name: 'Ollama', icon: 'ollama' },
       { name: 'ComfyUI', icon: 'wand' },
-      { name: 'Image Workflows', icon: 'image' },
-      { name: 'Video Workflows', icon: 'video' },
-      { name: 'Sound / Audio', icon: 'audio' },
-      { name: 'Model Serving', icon: 'zap' },
+      { name: 'Image', icon: 'image' },
+      { name: 'Video', icon: 'video' },
+      { name: 'Sound', icon: 'audio' },
+      { name: 'Serving', icon: 'zap' },
     ],
   },
   {
-    title: 'ML & Agent Frameworks',
-    icon: 'network',
+    title: 'ML & Frameworks',
     items: [
-      { name: 'PyTorch', icon: 'flame' },
-      { name: 'Hugging Face', icon: 'sparkles' },
-      { name: 'Computer Vision', icon: 'eye' },
-      { name: 'OpenCV', icon: 'scan' },
-      { name: 'YOLO', icon: 'target' },
-      { name: 'NLP', icon: 'message' },
-      { name: 'Scikit-Learn', icon: 'gauge' },
-      { name: 'PydanticAI', icon: 'bot' },
-      { name: 'FastMCP', icon: 'wrench' },
-      { name: 'LangChain', icon: 'workflow' },
-      { name: 'LangGraph', icon: 'network' },
+      { name: 'PyTorch', icon: 'pytorch' },
+      { name: 'Hugging Face', icon: 'huggingface' },
+      { name: 'OpenCV', icon: 'opencv' },
+      { name: 'YOLO', icon: 'yolo' },
+      { name: 'Scikit-Learn', icon: 'sklearn' },
+      { name: 'PydanticAI', icon: 'pydantic' },
+      { name: 'FastMCP', icon: 'mcp' },
+      { name: 'LangChain', icon: 'langchain' },
+      { name: 'LangGraph', icon: 'langgraph' },
     ],
   },
   {
-    title: 'Backend & Data Infra',
-    icon: 'server',
+    title: 'Backend & Infra',
     items: [
-      { name: 'Python', icon: 'code' },
-      { name: 'SQL', icon: 'database' },
-      { name: 'FastAPI', icon: 'zap' },
-      { name: 'Docker', icon: 'container' },
-      { name: 'AWS', icon: 'cloud' },
-      { name: 'Linux', icon: 'terminal' },
+      { name: 'Python', icon: 'python' },
+      { name: 'SQL', icon: 'sql' },
+      { name: 'FastAPI', icon: 'fastapi' },
+      { name: 'Docker', icon: 'docker' },
+      { name: 'AWS', icon: 'aws' },
+      { name: 'Linux', icon: 'linux' },
       { name: 'Git', icon: 'git' },
-      { name: 'ETL Pipelines', icon: 'layers' },
-      { name: 'Real-Time Systems', icon: 'activity' },
-      { name: 'Self-Hosting / ZFS', icon: 'hardDrive' },
+      { name: 'ETL', icon: 'database' },
+      { name: 'Real-Time', icon: 'activity' },
     ],
   },
 ]
@@ -236,10 +189,9 @@ export const CONTACT_LINKS: ContactLinkItem[] = [
     id: 'email',
     label: 'Email',
     shortLabel: 'Email',
-    href: MAILTO_HREF,
+    href: buildMailtoHref(CONTACT_EMAIL, EMAIL_SUBJECT, EMAIL_BODY),
     ariaLabel: 'Email Gaurav to request details and updated resume',
-    value: 'Request details & updated resume via email',
-    accentClass: 'hover:border-cyan-300 hover:bg-cyan-500/20 text-cyan-300',
+    value: 'Request details & resume',
   },
   {
     id: 'github',
@@ -249,7 +201,6 @@ export const CONTACT_LINKS: ContactLinkItem[] = [
     ariaLabel: 'GitHub profile (opens in new tab)',
     value: 'github.com/Gaurav0369',
     external: true,
-    accentClass: 'hover:border-slate-200 hover:bg-slate-400/20 text-slate-100',
   },
   {
     id: 'linkedin',
@@ -259,17 +210,15 @@ export const CONTACT_LINKS: ContactLinkItem[] = [
     ariaLabel: 'LinkedIn profile (opens in new tab)',
     value: 'linkedin.com/in/gauravch0369',
     external: true,
-    accentClass: 'hover:border-sky-400 hover:bg-sky-500/25 text-sky-300',
   },
   {
     id: 'huggingface',
     label: 'Hugging Face',
     shortLabel: 'Models',
     href: PORTFOLIO_PROFILE.huggingfaceUrl,
-    ariaLabel: 'Hugging Face profile Guardian0369 (opens in new tab)',
+    ariaLabel: 'Hugging Face profile (opens in new tab)',
     value: 'huggingface.co/Guardian0369',
     external: true,
-    accentClass: 'hover:border-amber-400 hover:bg-amber-500/20 text-amber-300',
   },
 ]
 
@@ -278,10 +227,6 @@ export const PORTFOLIO_SECTORS: PortfolioSector[] = [
     id: 'overview',
     index: '01',
     navLabel: 'Overview',
-    bannerTitle: 'OVERVIEW',
-    subtitle: 'Summary · Skills · Focus Tech Areas · Highlights',
-    icon: 'sparkles',
-    accentHex: '#22d3ee',
     isHero: true,
     nodes: [],
   },
@@ -289,57 +234,34 @@ export const PORTFOLIO_SECTORS: PortfolioSector[] = [
     id: 'experience',
     index: '02',
     navLabel: 'Experience',
-    bannerTitle: 'EXPERIENCE',
-    subtitle: 'Production AI Engineering & Real-World Impact',
-    icon: 'briefcase',
-    accentHex: '#0ea5e9',
     nodes: [
       {
         id: 'gangakoshi',
         title: 'GangaKoshi Agritech',
         roleOrType: 'AI Engineer',
         year: 'Sep 2023 – Present',
-        icon: 'sprout',
         highlights: [
-          {
-            text: 'Architected an AI farming assistant delivering personalized advice to 10,000+ farmers using weather, soil, and agronomic data.',
-            icon: 'sprout',
-          },
-          {
-            text: 'Built LLM-powered recommendation APIs reducing manual consultation effort by 60%+.',
-            icon: 'zap',
-          },
-          {
-            text: 'Engineered scalable ETL pipelines unifying weather intelligence, soil data, and product catalogs in real time.',
-            icon: 'database',
-          },
-          {
-            text: 'Integrated AI recommendations into e-commerce, boosting conversion by 25%+.',
-            icon: 'trending',
-          },
-          {
-            text: 'Fine-tuned computer vision models (PyTorch, OpenCV) for crop disease detection.',
-            icon: 'scan',
-          },
+          'AI farming assistant serving 10,000+ farmers',
+          'LLM APIs cutting manual effort by 60%+',
+          'Real-time weather, soil & catalog ETL pipelines',
+          'E-commerce AI recs (+25% conversion)',
+          'Crop disease CV models (PyTorch, OpenCV)',
         ],
         metrics: [
-          { label: 'Farmers', value: '10,000+', icon: 'users' },
-          { label: 'Effort Cut', value: '-60%+', icon: 'clock' },
-          { label: 'Conversion', value: '+25%+', icon: 'trending' },
+          { label: 'farmers', value: '10k+' },
+          { label: 'effort cut', value: '60%+' },
+          { label: 'conversion', value: '+25%' },
         ],
-        stack: [
-          { name: 'LLMs', icon: 'sparkles' },
-          { name: 'PyTorch', icon: 'flame' },
-          { name: 'OpenCV', icon: 'scan' },
-          { name: 'ETL', icon: 'layers' },
-          { name: 'FastAPI', icon: 'zap' },
-          { name: 'SQL', icon: 'database' },
-          { name: 'AWS', icon: 'cloud' },
-          { name: 'Docker', icon: 'container' },
+        tech: [
+          { name: 'Python', icon: 'python' },
+          { name: 'PyTorch', icon: 'pytorch' },
+          { name: 'OpenCV', icon: 'opencv' },
+          { name: 'FastAPI', icon: 'fastapi' },
+          { name: 'SQL', icon: 'sql' },
+          { name: 'AWS', icon: 'aws' },
+          { name: 'Docker', icon: 'docker' },
         ],
-        links: [
-          { label: 'GangaKoshi Website', url: 'https://www.gangakoshi.com/' },
-        ],
+        links: [{ label: 'gangakoshi.com', url: 'https://www.gangakoshi.com/' }],
       },
     ],
   },
@@ -347,74 +269,39 @@ export const PORTFOLIO_SECTORS: PortfolioSector[] = [
     id: 'projects',
     index: '03',
     navLabel: 'Projects',
-    bannerTitle: 'PROJECTS',
-    subtitle: 'Agents · LLMs · Computer Vision · Systems',
-    icon: 'folder',
-    accentHex: '#38bdf8',
     nodes: [
       {
         id: 'purple-hollow',
         title: 'Purple Hollow',
-        roleOrType: 'LLM Guardrail Infrastructure & Open Models',
-        year: '2025 – 2026',
-        icon: 'shieldCheck',
+        roleOrType: 'LLM Guardrails',
+        year: '2025–26',
         highlights: [
-          {
-            text: "Fine-tuned & distilled 'Firewall-Gemma-3-4b-it' with LoRA — 80%+ less compute.",
-            icon: 'cpu',
-          },
-          {
-            text: 'Curated 2,100+ reasoning samples across 50+ domains; open-sourced on Hugging Face.',
-            icon: 'database',
-          },
-          {
-            text: 'Protects LLM apps from prompt injection, jailbreaks & PII leakage.',
-            icon: 'shield',
-          },
+          'Fine-tuned Firewall-Gemma-3-4b via LoRA',
+          '2,100+ reasoning samples · 50+ domains',
+          'Prompt-injection, jailbreak & PII defense',
         ],
-        metrics: [
-          { label: 'Compute', value: '-80%+', icon: 'gauge' },
-          { label: 'Dataset', value: '2,100+ rows', icon: 'database' },
-        ],
-        stack: [
+        metrics: [{ label: 'compute', value: '-80%' }],
+        tech: [
+          { name: 'PyTorch', icon: 'pytorch' },
+          { name: 'Hugging Face', icon: 'huggingface' },
           { name: 'LoRA', icon: 'cpu' },
-          { name: 'Gemma-3-4b', icon: 'sparkles' },
-          { name: 'Distillation', icon: 'layers' },
-          { name: 'PyTorch', icon: 'flame' },
         ],
-        links: [
-          { label: 'Hugging Face Models', url: 'https://huggingface.co/Guardian0369' },
-        ],
+        links: [{ label: 'Hugging Face', url: 'https://huggingface.co/Guardian0369' }],
       },
       {
         id: 'research-armor',
         title: 'Research Armor',
-        roleOrType: 'Autonomous AI Research Agent',
-        year: '2025 – 2026',
-        icon: 'bot',
+        roleOrType: 'Autonomous AI Agent',
+        year: '2025–26',
         highlights: [
-          {
-            text: 'Dynamic MCP tool discovery using PydanticAI, FastMCP, and FastAPI.',
-            icon: 'wrench',
-          },
-          {
-            text: 'Integrated Exa MCP + custom Workspace MCP for web research & safe local files.',
-            icon: 'search',
-          },
-          {
-            text: 'Deterministic guardrails, prompt-injection shield, HITL approvals & audit/token tracking dashboard.',
-            icon: 'userCheck',
-          },
+          'Dynamic MCP discovery & Exa/Workspace tools',
+          'Deterministic guardrails & HITL approvals',
+          'Live audit & token-tracking dashboard',
         ],
-        metrics: [
-          { label: 'Approvals', value: 'HITL Live', icon: 'userCheck' },
-          { label: 'Dashboard', value: 'Audit Policy', icon: 'activity' },
-        ],
-        stack: [
-          { name: 'PydanticAI', icon: 'bot' },
-          { name: 'FastMCP', icon: 'wrench' },
-          { name: 'FastAPI', icon: 'zap' },
-          { name: 'Exa MCP', icon: 'search' },
+        tech: [
+          { name: 'PydanticAI', icon: 'pydantic' },
+          { name: 'FastMCP', icon: 'mcp' },
+          { name: 'FastAPI', icon: 'fastapi' },
         ],
         links: [
           { label: 'Live Dashboard', url: 'https://research-armor.onrender.com/dashboard' },
@@ -423,61 +310,44 @@ export const PORTFOLIO_SECTORS: PortfolioSector[] = [
       {
         id: 'vidur-fire-detection',
         title: 'Vidur',
-        roleOrType: 'AI CCTV Fire Alarm · Computer Vision',
+        roleOrType: 'AI CCTV Fire Alarm',
         year: '2024',
-        icon: 'flame',
         highlights: [
-          {
-            text: 'Custom-trained YOLO detects fire & smoke across live multi-camera CCTV feeds.',
-            icon: 'cctv',
-          },
-          {
-            text: 'Instant alert API with bounding-box confidence scores for 24/7 monitoring.',
-            icon: 'zap',
-          },
+          'Custom YOLO fire & smoke detection',
+          'Multi-camera instant alert API',
         ],
         metrics: [
-          { label: 'Accuracy', value: '92%', icon: 'target' },
-          { label: 'Latency', value: '< 1 sec', icon: 'zap' },
+          { label: 'accuracy', value: '92%' },
+          { label: 'latency', value: '<1s' },
         ],
-        stack: [
-          { name: 'YOLO', icon: 'target' },
-          { name: 'OpenCV', icon: 'scan' },
-          { name: 'PyTorch', icon: 'flame' },
-          { name: 'FastAPI', icon: 'zap' },
+        tech: [
+          { name: 'YOLO', icon: 'yolo' },
+          { name: 'OpenCV', icon: 'opencv' },
+          { name: 'PyTorch', icon: 'pytorch' },
+          { name: 'FastAPI', icon: 'fastapi' },
         ],
         links: [
           {
-            label: 'Source Code',
+            label: 'GitHub',
             url: 'https://github.com/Gaurav0369/Vidur-AI-CCTV-Fire-Alarm',
           },
         ],
       },
       {
         id: 'home-server',
-        title: 'Self-Hosted Home Server',
-        roleOrType: 'Private Cloud Infrastructure',
+        title: 'Home Server',
+        roleOrType: 'Private Cloud',
         year: '2024',
-        icon: 'hardDrive',
         highlights: [
-          {
-            text: 'Repurposed hardware running TrueNAS Scale with ZFS + RAID redundancy.',
-            icon: 'database',
-          },
-          {
-            text: 'Nextcloud private sync + Immich AI photo backup with face recognition.',
-            icon: 'lock',
-          },
+          'TrueNAS Scale · ZFS & RAID storage',
+          'Nextcloud sync & Immich AI photos',
         ],
-        metrics: [
-          { label: 'Saved', value: '$120+/yr', icon: 'wallet' },
-          { label: 'Privacy', value: '100% Local', icon: 'lock' },
-        ],
-        stack: [
-          { name: 'TrueNAS', icon: 'hardDrive' },
-          { name: 'Nextcloud', icon: 'cloud' },
-          { name: 'Immich', icon: 'image' },
-          { name: 'Docker', icon: 'container' },
+        metrics: [{ label: 'saved', value: '$120+/yr' }],
+        tech: [
+          { name: 'TrueNAS', icon: 'truenas' },
+          { name: 'Nextcloud', icon: 'nextcloud' },
+          { name: 'Immich', icon: 'immich' },
+          { name: 'Docker', icon: 'docker' },
         ],
       },
     ],
@@ -486,30 +356,16 @@ export const PORTFOLIO_SECTORS: PortfolioSector[] = [
     id: 'education',
     index: '04',
     navLabel: 'Education',
-    bannerTitle: 'EDUCATION',
-    subtitle: 'Computer Science Degree · Specialized in AI & ML',
-    icon: 'graduation',
-    accentHex: '#f59e0b',
     nodes: [
       {
         id: 'muit-upgrad-btech',
-        title: 'B.Tech in Computer Science (AI & ML)',
-        roleOrType: 'Maharishi University of Information Technology, Noida · in collaboration with UpGrad',
-        year: '2020 – 2024',
-        icon: 'graduation',
+        title: 'B.Tech CS (AI & ML)',
+        roleOrType: 'MUIT, Noida · with UpGrad',
+        year: '2020–24',
         highlights: [
-          {
-            text: 'Single integrated degree run jointly by Maharishi University of Information Technology and UpGrad.',
-            icon: 'award',
-          },
-          {
-            text: 'Specialized in AI & Machine Learning — Deep Learning, NLP, Computer Vision & Data Science.',
-            icon: 'brain',
-          },
-          {
-            text: 'Built applied LLM, computer vision, and backend projects alongside core CS coursework.',
-            icon: 'code',
-          },
+          'Integrated degree in collaboration with UpGrad',
+          'Specialized in AI, ML, Deep Learning, NLP & CV',
+          'Applied LLM, vision & backend projects',
         ],
       },
     ],

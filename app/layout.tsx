@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Instrument_Serif, JetBrains_Mono } from 'next/font/google'
+import { Instrument_Serif, Inter, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
 
 const instrumentSerif = Instrument_Serif({
@@ -10,17 +10,24 @@ const instrumentSerif = Instrument_Serif({
   display: 'swap',
 })
 
-const jetbrainsMono = JetBrains_Mono({
+const inter = Inter({
   subsets: ['latin'],
   weight: ['300', '400', '500', '600'],
+  variable: '--font-inter',
+  display: 'swap',
+})
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500'],
   variable: '--font-jetbrains-mono',
   display: 'swap',
 })
 
 export const metadata: Metadata = {
-  title: 'Gaurav Chauhan | AI Engineer — LLMs, Agentic AI & GenAI Workflows',
+  title: 'Gaurav Chauhan | AI Engineer',
   description:
-    'Interactive 3D space portfolio of Gaurav Chauhan, AI Engineer specializing in production LLM systems, autonomous agentic AI, MCP, fine-tuning, open-source model inference, and GenAI workflows.',
+    'AI Engineer building production LLM systems, autonomous agentic AI, MCP ecosystems, fine-tuning, open-source inference, and GenAI workflows.',
   icons: {
     icon: '/favicon.png',
     apple: '/favicon.png',
@@ -28,7 +35,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#03060f',
+  themeColor: '#060f24',
   width: 'device-width',
   initialScale: 1,
 }
@@ -41,9 +48,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${instrumentSerif.variable} ${jetbrainsMono.variable} dark`}
+      className={`${instrumentSerif.variable} ${inter.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body className="font-mono-tech antialiased bg-[#03060f] text-slate-100">
+      <body className="font-sans antialiased bg-[#060f24] text-[#eef4fc]">
         {children}
       </body>
     </html>
