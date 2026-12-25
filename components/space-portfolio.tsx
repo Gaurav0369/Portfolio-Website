@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Play, Pause, Volume2, VolumeX } from 'lucide-react'
+import { Play, Pause, Volume2, VolumeX, Cpu } from 'lucide-react'
 import { PORTFOLIO_SECTORS } from '@/lib/portfolio-data'
 import { TopContactBar } from '@/components/contact-icons'
 import { EmailModal } from '@/components/email-modal'
@@ -74,6 +74,7 @@ export function SpacePortfolio() {
   const [audioEnabled, setAudioEnabled] = useState(false)
   const [emailModalOpen, setEmailModalOpen] = useState(false)
   const [useGpu, setUseGpu] = useState(true)
+  const [gpuAvailable, setGpuAvailable] = useState(true)
   const [isMobileLayout, setIsMobileLayout] = useState(false)
 
   useEffect(() => {
@@ -184,9 +185,11 @@ export function SpacePortfolio() {
     let gpu: GpuHaloRenderer | null = null
     if (useGpu) {
       gpu = createGpuHaloRenderer(canvas, () => {
+        setGpuAvailable(false)
         setUseGpu(false)
       })
       if (!gpu) {
+        setGpuAvailable(false)
         setUseGpu(false)
         return
       }
@@ -706,7 +709,7 @@ export function SpacePortfolio() {
       return focal + d / (1 + k * negPart)
     }
 
-    const renderSpaceAndHalo = (scrollPx: number) => {
+    const renderSpaceAndHalo = (scrollPx: number, effMouseX: number, effTiltX: number) => {
       if (!ctx) return
 
       // 1. Deep cosmos space background (no sky horizon, no mountains!)
@@ -720,13 +723,13 @@ export function SpacePortfolio() {
       // 2. Farthest layer: Milky Way spiral galaxy arm (barely shifts — massive cosmic distance!)
       if (galaxyCanvas) {
         const pad = 120
-        const gx = -pad - (smoothMouseX * 4 + tiltOffsetX * 0.12)
+        const gx = -pad - (effMouseX * 4 + effTiltX * 0.12)
         const gy = -pad - clamp(scrollPx * 0.022, 0, 70)
         ctx.drawImage(galaxyCanvas, gx, gy)
       }
 
       // Soft distant cosmic glow in lower space where Halo emerges from infinity
-      const centerX = vw * 0.5 - smoothMouseX * 10 + tiltOffsetX * 0.55
+      const centerX = vw * 0.5 - effMouseX * 10 + effTiltX * 0.55
       const emergeGlow = ctx.createRadialGradient(
         centerX,
         vh * 0.96,
@@ -744,7 +747,7 @@ export function SpacePortfolio() {
       // 3. Starfield with true depth parallax: fainter distant stars barely move, brighter closer stars move more!
       stars.forEach((s) => {
         const sy = (((s.y - scrollPx * s.speed) % vh) + vh) % vh
-        const starShift = (smoothMouseX * 26 - tiltOffsetX * 0.4) * (s.speed * 1.1)
+        const starShift = (effMouseX * 26 - effTiltX * 0.4) * (s.speed * 1.1)
         const sx = (((s.x - starShift) % vw) + vw) % vw
         const tw = reducedMotion
           ? 1
@@ -1044,7 +1047,7 @@ export function SpacePortfolio() {
           height: vh,
         })
       } else {
-        renderSpaceAndHalo(smoothScroll)
+        renderSpaceAndHalo(smoothScroll, effMouseX, effTiltX)
       }
       updateHaloRows(smoothScroll, haloShiftX)
 
@@ -1126,7 +1129,34 @@ export function SpacePortfolio() {
         }`}
       >
         <div className="max-w-5xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-2">
-          <div aria-hidden="true" />
+          <div className={`flex justify-start ${entered ? 'pointer-events-auto' : 'pointer-events-none'}`}>
+            <button
+              type="button"
+              disabled={!gpuAvailable}
+              onClick={() => setUseGpu((prev) => !prev)}
+              aria-pressed={!useGpu}
+              aria-label={
+                !gpuAvailable
+                  ? 'Running in 2D compatibility mode (WebGL unavailable)'
+                  : useGpu
+                  ? 'Switch to non-GPU 2D renderer'
+                  : 'Switch to GPU WebGL renderer'
+              }
+              title={
+                !gpuAvailable
+                  ? 'WebGL unavailable — using 2D fallback'
+                  : useGpu
+                  ? 'Using GPU WebGL — click to preview 2D fallback'
+                  : 'Using 2D fallback — click to return to GPU WebGL'
+              }
+              className={`hud-glass rounded-full px-2.5 sm:px-3.5 py-2 text-xs font-medium inline-flex items-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-[#7ec4f8] focus-visible:outline-offset-2 disabled:opacity-60 ${
+                !useGpu ? 'text-white border-[#7ec4f8]/50' : 'text-[#c8daf0] hover:text-white'
+              }`}
+            >
+              <Cpu className={`w-3.5 h-3.5 ${!useGpu ? 'text-[#7ec4f8]' : ''}`} aria-hidden="true" />
+              <span className="font-mono-tech text-[10.5px] sm:text-xs">{useGpu ? 'GPU' : '2D'}</span>
+            </button>
+          </div>
           <div className={`flex justify-center ${entered ? 'pointer-events-auto' : 'pointer-events-none'}`}>
             <TopContactBar onEmailClick={() => setEmailModalOpen(true)} />
           </div>
