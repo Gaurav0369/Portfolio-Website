@@ -40,11 +40,20 @@ export function TopContactBar({ onEmailClick }: { onEmailClick: () => void }) {
   return (
     <nav
       aria-label="Contact and profile links"
-      className="hud-glass rounded-full px-2 py-1 sm:px-3.5 sm:py-1.5 flex items-center justify-center gap-0.5 sm:gap-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.38)]"
+      className="hud-glass rounded-full p-1.5 flex items-center justify-center gap-1 sm:gap-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.38)]"
     >
       {CONTACT_LINKS.map((item) => {
         const cls =
-          'group flex items-center gap-1.5 sm:gap-2 rounded-full px-2.5 sm:px-3.5 py-2 text-[#c8daf0] hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-2 focus-visible:outline-[#7ec4f8] focus-visible:outline-offset-2'
+          'group w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-full text-[#c8daf0] hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-2 focus-visible:outline-[#7ec4f8] focus-visible:outline-offset-2'
+
+        const glyph = (
+          <span
+            data-morph-target={`contact-${item.id}`}
+            className="inline-flex items-center justify-center w-[18px] h-[18px] sm:w-5 sm:h-5"
+          >
+            <ContactIconGlyph id={item.id} className="w-full h-full" />
+          </span>
+        )
 
         if (item.id === 'email') {
           return (
@@ -52,11 +61,11 @@ export function TopContactBar({ onEmailClick }: { onEmailClick: () => void }) {
               key={item.id}
               type="button"
               onClick={onEmailClick}
+              title={item.label}
               aria-label={item.ariaLabel}
               className={cls}
             >
-              <ContactIconGlyph id={item.id} className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline text-xs font-medium">{item.shortLabel}</span>
+              {glyph}
             </button>
           )
         }
@@ -67,11 +76,11 @@ export function TopContactBar({ onEmailClick }: { onEmailClick: () => void }) {
             href={item.href}
             target={item.external ? '_blank' : undefined}
             rel={item.external ? 'noopener noreferrer' : undefined}
+            title={item.label}
             aria-label={item.ariaLabel}
             className={cls}
           >
-            <ContactIconGlyph id={item.id} className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
-            <span className="hidden sm:inline text-xs font-medium">{item.shortLabel}</span>
+            {glyph}
           </a>
         )
       })}

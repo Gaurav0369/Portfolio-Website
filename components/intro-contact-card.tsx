@@ -39,7 +39,10 @@ export function IntroContactCard({
                 Boarding Pass
               </span>
             </div>
-            <span className="font-mono-tech text-[9.5px] tracking-[0.18em] text-[#9ec4f0] uppercase">
+            <span
+              data-morph-source="role"
+              className="inline-block w-fit font-mono-tech text-[9.5px] tracking-[0.18em] text-[#9ec4f0] uppercase"
+            >
               {PORTFOLIO_PROFILE.role}
             </span>
           </div>
@@ -49,10 +52,16 @@ export function IntroContactCard({
             <div className="font-mono-tech text-[9px] tracking-[0.2em] text-[#8aa9cf] uppercase">
               Passenger
             </div>
-            <h1 className="font-serif-editorial text-4xl sm:text-[54px] text-white leading-[0.94] tracking-tight">
+            <h1
+              data-morph-source="name"
+              className="w-fit font-serif-editorial text-4xl sm:text-[54px] text-white leading-[0.94] tracking-tight"
+            >
               {PORTFOLIO_PROFILE.name}
             </h1>
-            <p className="text-xs sm:text-[13px] leading-relaxed text-[#c9ddf5] pt-0.5 max-w-[38ch]">
+            <p
+              data-morph-source="summary"
+              className="w-fit text-xs sm:text-[13px] leading-relaxed text-[#c9ddf5] pt-0.5 max-w-[38ch]"
+            >
               {PORTFOLIO_PROFILE.summary}
             </p>
           </div>
@@ -92,17 +101,26 @@ export function IntroContactCard({
           <span className="pass-notch pass-notch-b" />
         </div>
 
-        {/* Right Asymmetric Stub (~32%): Contacts + Barcode */}
-        <div className="relative sm:w-[210px] p-5 sm:p-6 bg-[#040d21]/55 flex flex-col justify-between gap-4">
+        {/* Right Asymmetric Stub (~32%): Logo-only Contacts + Barcode */}
+        <div className="relative sm:w-[196px] p-5 sm:p-6 bg-[#040d21]/55 flex flex-col justify-between gap-4">
           <div className="space-y-2.5">
-            <div className="font-mono-tech text-[9px] tracking-[0.22em] text-[#8aa9cf] uppercase">
-              Direct Links
+            <div className="font-mono-tech text-[9px] tracking-[0.22em] text-[#8aa9cf] uppercase text-center sm:text-left">
+              Links
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-1 gap-1.5">
+            <div className="grid grid-cols-4 sm:grid-cols-2 gap-2">
               {CONTACT_LINKS.map((item) => {
                 const cls =
-                  'flex items-center gap-2 rounded-lg border border-[#9ec4f0]/18 bg-[#081736]/70 hover:bg-[#112c5e]/85 hover:border-[#9ec4f0]/50 px-2.5 py-2 text-xs font-medium text-[#e2ecf9] hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-[#7ec4f8] focus-visible:outline-offset-2'
+                  'flex items-center justify-center h-12 rounded-xl border border-[#9ec4f0]/18 bg-[#081736]/70 hover:bg-[#112c5e]/85 hover:border-[#9ec4f0]/50 text-[#9ed4fb] hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-[#7ec4f8] focus-visible:outline-offset-2'
+
+                const glyph = (
+                  <span
+                    data-morph-source={`contact-${item.id}`}
+                    className="inline-flex items-center justify-center w-5 h-5"
+                  >
+                    <ContactIconGlyph id={item.id} className="w-full h-full shrink-0" />
+                  </span>
+                )
 
                 if (item.id === 'email') {
                   return (
@@ -111,11 +129,11 @@ export function IntroContactCard({
                       type="button"
                       onClick={onEmailClick}
                       tabIndex={visible ? 0 : -1}
+                      title={item.label}
                       aria-label={item.ariaLabel}
                       className={cls}
                     >
-                      <ContactIconGlyph id={item.id} className="w-3.5 h-3.5 text-[#9ed4fb] shrink-0" />
-                      <span className="truncate">{item.label}</span>
+                      {glyph}
                     </button>
                   )
                 }
@@ -127,11 +145,11 @@ export function IntroContactCard({
                     target={item.external ? '_blank' : undefined}
                     rel={item.external ? 'noopener noreferrer' : undefined}
                     tabIndex={visible ? 0 : -1}
+                    title={item.label}
                     aria-label={item.ariaLabel}
                     className={cls}
                   >
-                    <ContactIconGlyph id={item.id} className="w-3.5 h-3.5 text-[#9ed4fb] shrink-0" />
-                    <span className="truncate">{item.label}</span>
+                    {glyph}
                   </a>
                 )
               })}
@@ -151,6 +169,7 @@ export function IntroContactCard({
 
       {/* Swipe-up prompt (also clickable on desktop/keyboard) */}
       <button
+        id="board-pass-cta"
         type="button"
         onClick={onEnter}
         tabIndex={visible ? 0 : -1}

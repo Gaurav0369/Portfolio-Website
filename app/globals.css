@@ -328,6 +328,25 @@
   transform: translate3d(0, 0, 0);
 }
 
+/* Shared-element morph flight: suppress original copies & wrapper slide offset while ghosts fly */
+.morph-in-flight [data-morph-source],
+.morph-in-flight [data-morph-target] {
+  visibility: hidden !important;
+}
+
+.morph-in-flight .intro-gate,
+.morph-in-flight .halo-ui-layer {
+  transform: translate3d(0, 0, 0) !important;
+}
+
+.morph-in-flight .halo-ui-visible {
+  transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.morph-in-flight .intro-gate-open {
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @keyframes swipe-float {
   0%,
   100% {

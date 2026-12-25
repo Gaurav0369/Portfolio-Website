@@ -98,14 +98,23 @@ function MinimalCard({ node }: { node: PortfolioNode }) {
   )
 }
 
-export function buildHaloRows(onBackToTop: () => void): HaloRowDef[] {
+export function buildHaloRows(
+  onBackToTop: () => void,
+  isMobile = false
+): HaloRowDef[] {
   const experienceSector = PORTFOLIO_SECTORS[1]
   const projectsSector = PORTFOLIO_SECTORS[2]
   const educationSector = PORTFOLIO_SECTORS[3]
 
+  // On mobile, emit every project card as its own row so vertical spacing & warp flow continuously.
+  // On desktop, pair projects side-by-side in 2 columns to keep scroll tight and balanced.
   const projectRows: PortfolioNode[][] = []
-  for (let i = 0; i < projectsSector.nodes.length; i += 2) {
-    projectRows.push(projectsSector.nodes.slice(i, i + 2))
+  if (isMobile) {
+    projectsSector.nodes.forEach((node) => projectRows.push([node]))
+  } else {
+    for (let i = 0; i < projectsSector.nodes.length; i += 2) {
+      projectRows.push(projectsSector.nodes.slice(i, i + 2))
+    }
   }
 
   return [
@@ -114,13 +123,24 @@ export function buildHaloRows(onBackToTop: () => void): HaloRowDef[] {
       sectorIdx: 0,
       render: () => (
         <div className="text-center space-y-2 py-1 px-1">
-          <p className="font-mono-tech text-[10px] sm:text-[11px] tracking-[0.24em] text-[#b4d6fa] uppercase">
+          <p
+            data-morph-target="role"
+            className="w-fit mx-auto font-mono-tech text-[10px] sm:text-[11px] tracking-[0.24em] text-[#b4d6fa] uppercase"
+          >
             {PORTFOLIO_PROFILE.role}
           </p>
-          <h1 className="font-serif-editorial text-5xl sm:text-7xl text-white leading-[0.95] tracking-tight drop-shadow-[0_6px_28px_rgba(4,12,32,0.8)]">
+          <h1
+            id="overview-heading"
+            tabIndex={-1}
+            data-morph-target="name"
+            className="w-fit mx-auto font-serif-editorial text-5xl sm:text-7xl text-white leading-[0.95] tracking-tight drop-shadow-[0_6px_28px_rgba(4,12,32,0.8)] outline-none"
+          >
             {PORTFOLIO_PROFILE.name}
           </h1>
-          <p className="text-xs sm:text-[15px] leading-relaxed text-[#dce9fa] max-w-lg mx-auto drop-shadow-[0_2px_16px_rgba(4,12,32,0.85)]">
+          <p
+            data-morph-target="summary"
+            className="w-fit mx-auto text-xs sm:text-[15px] leading-relaxed text-[#dce9fa] max-w-lg drop-shadow-[0_2px_16px_rgba(4,12,32,0.85)]"
+          >
             {PORTFOLIO_PROFILE.summary}
           </p>
         </div>
