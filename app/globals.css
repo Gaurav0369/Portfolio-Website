@@ -280,36 +280,6 @@
   }
 }
 
-/* Crisp CSS barcode on the boarding-pass stub */
-.pass-barcode {
-  height: 28px;
-  width: 100%;
-  opacity: 0.78;
-  background-image: repeating-linear-gradient(
-    to right,
-    #dbeafe 0px,
-    #dbeafe 2px,
-    transparent 2px,
-    transparent 4px,
-    #dbeafe 4px,
-    #dbeafe 5px,
-    transparent 5px,
-    transparent 8px,
-    #dbeafe 8px,
-    #dbeafe 11px,
-    transparent 11px,
-    transparent 13px,
-    #dbeafe 13px,
-    #dbeafe 14px,
-    transparent 14px,
-    transparent 17px,
-    #dbeafe 17px,
-    #dbeafe 19px,
-    transparent 19px,
-    transparent 22px
-  );
-}
-
 /* Smooth fade-in of Halo UI layers once user enters */
 .halo-ui-layer {
   transition:

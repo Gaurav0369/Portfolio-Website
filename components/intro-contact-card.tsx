@@ -3,6 +3,7 @@
 import { ChevronUp, Orbit } from 'lucide-react'
 import { CONTACT_LINKS, PORTFOLIO_PROFILE } from '@/lib/portfolio-data'
 import { ContactIconGlyph } from '@/components/contact-icons'
+import { QrCodeSvg } from '@/components/qr-code-svg'
 
 interface IntroContactCardProps {
   visible: boolean
@@ -101,8 +102,8 @@ export function IntroContactCard({
           <span className="pass-notch pass-notch-b" />
         </div>
 
-        {/* Right Asymmetric Stub (~32%): Logo-only Contacts + Barcode */}
-        <div className="relative sm:w-[196px] p-5 sm:p-6 bg-[#040d21]/55 flex flex-col justify-between gap-4">
+        {/* Right Asymmetric Stub (~32%): Logo-only Contacts + Sci-Fi QR */}
+        <div className="relative sm:w-[204px] p-5 sm:px-5 sm:py-6 bg-[#040d21]/55 flex flex-col justify-between gap-4">
           <div className="space-y-2.5">
             <div className="font-mono-tech text-[9px] tracking-[0.22em] text-[#8aa9cf] uppercase text-center sm:text-left">
               Links
@@ -156,12 +157,12 @@ export function IntroContactCard({
             </div>
           </div>
 
-          {/* Authentic mission barcode strip */}
-          <div className="space-y-1.5">
-            <div className="pass-barcode" aria-hidden="true" />
-            <div className="flex items-center justify-between font-mono-tech text-[8.5px] tracking-[0.16em] text-[#8aa9cf]/90 uppercase">
-              <span>GC-AI-2026</span>
-              <span>PORTFOLIO</span>
+          {/* Compact sci-fi QR frame (hidden Easter egg) */}
+          <div className="flex items-center justify-center sm:justify-between gap-2.5 pt-1">
+            <QrCodeSvg className="w-[72px] h-[72px]" />
+            <div className="flex flex-col gap-0.5 font-mono-tech text-[8.5px] tracking-[0.16em] text-[#8aa9cf]/90 uppercase text-left">
+              <span className="text-[#cde4fa]">GC-AI-2026</span>
+              <span className="text-[#7ec4f8]/80">SCAN</span>
             </div>
           </div>
         </div>
