@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Play, Pause } from 'lucide-react'
+import { Play, Pause, Volume2, VolumeX } from 'lucide-react'
 import { PORTFOLIO_SECTORS } from '@/lib/portfolio-data'
 import { TopContactBar } from '@/components/contact-icons'
 import { EmailModal } from '@/components/email-modal'
@@ -9,6 +9,10 @@ import { IntroContactCard } from '@/components/intro-contact-card'
 import { buildHaloRows } from '@/components/star-wars-crawl'
 import { createGpuHaloRenderer, type GpuHaloRenderer } from '@/components/halo-gpu-canvas'
 import { startSharedElementMorph, type MorphHandle } from '@/components/shared-morph'
+import {
+  createAmbientSpaceAudio,
+  type AmbientSpaceAudio,
+} from '@/components/ambient-space-audio'
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value))
@@ -47,8 +51,11 @@ export function SpacePortfolio() {
 
   const targetScrollRef = useRef(0)
   const rowOffsetsRef = useRef<number[]>([])
+  const rowTopsRef = useRef<number[]>([])
+  const rowBotsRef = useRef<number[]>([])
   const rowWidthsRef = useRef<number[]>([])
   const rowHeightsRef = useRef<number[]>([])
+  const rowHiddenRef = useRef<boolean[]>([])
   const sectorTargetScrollRef = useRef<number[]>([0, 0, 0, 0])
   const maxScrollRef = useRef(1800)
   const autoPilotRef = useRef(false)
@@ -57,13 +64,39 @@ export function SpacePortfolio() {
   const enterLockUntilRef = useRef(0)
   const morphHandleRef = useRef<MorphHandle | null>(null)
   const snapOverviewRef = useRef<(() => void) | null>(null)
+  const measureRowsRef = useRef<(() => void) | null>(null)
+  const rowsRef = useRef<ReturnType<typeof buildHaloRows>>([])
+  const ambientAudioRef = useRef<AmbientSpaceAudio | null>(null)
 
   const [entered, setEntered] = useState(false)
   const [activeSectorIdx, setActiveSectorIdx] = useState(0)
   const [autoPilot, setAutoPilot] = useState(false)
+  const [audioEnabled, setAudioEnabled] = useState(false)
   const [emailModalOpen, setEmailModalOpen] = useState(false)
   const [useGpu, setUseGpu] = useState(true)
   const [isMobileLayout, setIsMobileLayout] = useState(false)
+
+  useEffect(() => {
+    ambientAudioRef.current = createAmbientSpaceAudio()
+    return () => {
+      ambientAudioRef.current?.dispose()
+      ambientAudioRef.current = null
+    }
+  }, [])
+
+  const toggleAudio = useCallback(() => {
+    const audio = ambientAudioRef.current
+    if (!audio) return
+    if (audio.isPlaying()) {
+      audio.stop()
+      setAudioEnabled(false)
+    } else {
+      setAudioEnabled(true)
+      audio.start().catch(() => {
+        setAudioEnabled(false)
+      })
+    }
+  }, [])
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 639px)')
@@ -135,6 +168,12 @@ export function SpacePortfolio() {
     () => buildHaloRows(() => jumpToSector(0), isMobileLayout),
     [jumpToSector, isMobileLayout]
   )
+
+  useEffect(() => {
+    rowsRef.current = rows
+    rowHiddenRef.current = []
+    measureRowsRef.current?.()
+  }, [rows])
 
   useEffect(() => {
     const canvas = starCanvasRef.current
@@ -357,41 +396,67 @@ export function SpacePortfolio() {
     }
 
     const measureRows = () => {
+      const currentRows = rowsRef.current
+      const isMobileNow = vw < 640
       let cursor = 0
+      const tops: number[] = []
+      const bots: number[] = []
       const offsets: number[] = []
       const widths: number[] = []
       const heights: number[] = []
       const sectorFirst: number[] = [0, -1, -1, -1]
 
-      for (let i = 0; i < rows.length; i++) {
+      for (let i = 0; i < currentRows.length; i++) {
         const el = rowRefs.current[i]
         if (!el) continue
-        const row = rows[i]
-        const nextRow = rows[i + 1]
+        const row = currentRows[i]
+        const nextRow = currentRows[i + 1]
         const w = el.offsetWidth
         const h = el.offsetHeight
         widths[i] = w
         heights[i] = h
+        tops[i] = cursor
+        bots[i] = cursor + h
         const center = cursor + h * 0.5
         offsets[i] = center
         if (sectorFirst[row.sectorIdx] === -1) {
-          sectorFirst[row.sectorIdx] = center
+          if (row.isHeading && nextRow && nextRow.sectorIdx === row.sectorIdx) {
+            const nextEl = rowRefs.current[i + 1]
+            const nextH = nextEl ? nextEl.offsetHeight : 160
+            const gapAfterHeading = isMobileNow ? 10 : 14
+            sectorFirst[row.sectorIdx] =
+              cursor + Math.min(h + gapAfterHeading + nextH * 0.44, vh * 0.36)
+          } else {
+            sectorFirst[row.sectorIdx] = center
+          }
         }
-        // Continuous uniform spacing on mobile; subtle sector breath on desktop
-        const gap =
-          vw < 640
-            ? 20
-            : nextRow && nextRow.sectorIdx !== row.sectorIdx
-            ? 44
-            : 22
+        const gap = row.isHeading
+          ? isMobileNow
+            ? 10
+            : 12
+          : nextRow && nextRow.sectorIdx !== row.sectorIdx
+          ? isMobileNow
+            ? 28
+            : 36
+          : isMobileNow
+          ? 18
+          : 22
         cursor += h + gap
       }
 
+      rowTopsRef.current = tops
+      rowBotsRef.current = bots
       rowOffsetsRef.current = offsets
       rowWidthsRef.current = widths
       rowHeightsRef.current = heights
-      // Start with Overview hero sitting right in the calm center reading spot!
-      const overviewStart = offsets[0] ?? 0
+      // Frame Overview Hero + Skills cleanly above the bottom sector nav on both mobile and desktop!
+      const heroBot = bots[0] ?? 0
+      const skillsTop = tops[1] ?? heroBot
+      const skillsBot = bots[1] ?? skillsTop
+      const overviewStart =
+        currentRows.length > 1
+          ? Math.min((heroBot + skillsTop) * 0.5 + (isMobileNow ? 62 : 44), skillsBot * 0.7)
+          : offsets[0] ?? 0
       sectorTargetScrollRef.current = sectorFirst.map((val, idx) =>
         idx === 0 ? overviewStart : val >= 0 ? val : offsets[offsets.length - 1] ?? 0
       )
@@ -405,6 +470,7 @@ export function SpacePortfolio() {
         maxScrollRef.current
       )
     }
+    measureRowsRef.current = measureRows
 
     const resize = () => {
       vw = window.innerWidth
@@ -430,9 +496,7 @@ export function SpacePortfolio() {
     let ro: ResizeObserver | null = null
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(measureRows)
-      rowRefs.current.forEach((el) => {
-        if (el) ro?.observe(el)
-      })
+      ro.observe(crawlStage)
     }
 
     const minScroll = () => sectorTargetScrollRef.current[0] ?? 0
@@ -447,8 +511,18 @@ export function SpacePortfolio() {
     let isDragging = false
     let dragStartX = 0
     let tiltOffsetX = 0
+    let isTouchDragging = false
+    let touchStartedAtTop = false
+    let touchIgnore = false
+    let touchStartY = 0
     let lastTouchY = 0
+    let lastTouchTime = 0
+    let touchVelPxPerMs = 0
+    let momentumVel = 0 // px per 16.667ms frame
     let lastReportedSector = 0
+    let lastPctText = ''
+    let lastSpeedText = ''
+    let lastAngleText = ''
     let isDisposed = false
     let rafId = 0
     let time = 0
@@ -458,24 +532,32 @@ export function SpacePortfolio() {
     const onWheel = (e: WheelEvent) => {
       if (emailModalOpenRef.current) return
       e.preventDefault()
+      momentumVel = 0
       // Swallow lingering trackpad/touch momentum right after boarding so Overview stays cleanly framed!
       if (performance.now() < enterLockUntilRef.current) return
+      const rawDelta =
+        e.deltaMode === 1
+          ? e.deltaY * 24
+          : e.deltaMode === 2
+          ? e.deltaY * vh * 0.85
+          : e.deltaY
       if (!enteredRef.current) {
-        if (e.deltaY > 18) {
+        if (rawDelta > 18) {
           transitionGate(true, false)
         }
         return
       }
       const floor = minScroll()
-      if (targetScrollRef.current <= floor + 1 && e.deltaY < -36) {
+      if (targetScrollRef.current <= floor + 1 && rawDelta < -42) {
         transitionGate(false, false)
         return
       }
-      targetScrollRef.current = clampScroll(targetScrollRef.current + e.deltaY * 0.8)
+      targetScrollRef.current = clampScroll(targetScrollRef.current + rawDelta * 1.0)
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (emailModalOpenRef.current) return
+      momentumVel = 0
       if (performance.now() < enterLockUntilRef.current) return
       if (!enteredRef.current) {
         if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ' || e.key === 'Enter') {
@@ -488,7 +570,7 @@ export function SpacePortfolio() {
       if (e.key === 'ArrowDown' || e.key === 'PageDown') {
         e.preventDefault()
         targetScrollRef.current = clampScroll(
-          targetScrollRef.current + (e.key === 'PageDown' ? 320 : 95)
+          targetScrollRef.current + (e.key === 'PageDown' ? 360 : 110)
         )
       } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
         e.preventDefault()
@@ -498,7 +580,7 @@ export function SpacePortfolio() {
           return
         }
         targetScrollRef.current = clampScroll(
-          targetScrollRef.current - (e.key === 'PageUp' ? 320 : 95)
+          targetScrollRef.current - (e.key === 'PageUp' ? 360 : 110)
         )
       } else if (e.key === 'Home') {
         e.preventDefault()
@@ -512,7 +594,11 @@ export function SpacePortfolio() {
     const mouse = { x: 0 }
 
     const onPointerMove = (e: PointerEvent) => {
-      if (emailModalOpenRef.current) return
+      if (emailModalOpenRef.current || e.pointerType !== 'mouse') return
+      if (vw < 640) {
+        mouse.x = 0
+        return
+      }
       mouse.x = (e.clientX / vw) * 2 - 1
       if (isDragging) {
         const dx = e.clientX - dragStartX
@@ -522,7 +608,7 @@ export function SpacePortfolio() {
     }
 
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0 && e.pointerType === 'mouse') return
+      if (e.pointerType !== 'mouse' || e.button !== 0) return
       const target = e.target as HTMLElement
       if (target.closest('a, button, dialog')) return
       isDragging = true
@@ -535,46 +621,89 @@ export function SpacePortfolio() {
       crawlStage.style.cursor = ''
     }
 
-    let touchStartY = 0
     const onTouchStart = (e: TouchEvent) => {
+      if (emailModalOpenRef.current) {
+        touchIgnore = true
+        return
+      }
+      const target = e.target as HTMLElement | null
+      if (target?.closest('dialog, [data-native-scroll]')) {
+        touchIgnore = true
+        return
+      }
       if (e.touches.length === 1) {
+        touchIgnore = false
+        isTouchDragging = true
+        momentumVel = 0
+        touchVelPxPerMs = 0
         touchStartY = e.touches[0].clientY
         lastTouchY = touchStartY
+        lastTouchTime = performance.now()
+        touchStartedAtTop = targetScrollRef.current <= minScroll() + 2
       }
     }
 
     const onTouchMove = (e: TouchEvent) => {
-      if (emailModalOpenRef.current) return
+      if (emailModalOpenRef.current || touchIgnore || e.touches.length !== 1) return
+      // Block browser pull-to-refresh and iOS rubber-band overscroll
+      if (e.cancelable) e.preventDefault()
       if (performance.now() < enterLockUntilRef.current) return
-      if (e.touches.length === 1) {
-        const cy = e.touches[0].clientY
-        if (!enteredRef.current) {
-          if (touchStartY - cy > 42) {
-            transitionGate(true, false)
-          }
-          return
+      const cy = e.touches[0].clientY
+      const now = performance.now()
+      if (!enteredRef.current) {
+        if (touchStartY - cy > 38) {
+          isTouchDragging = false
+          transitionGate(true, false)
         }
-        const dy = lastTouchY - cy
-        if (targetScrollRef.current <= minScroll() + 1 && cy - touchStartY > 90 && dy < 0) {
-          transitionGate(false, false)
-          return
-        }
-        targetScrollRef.current = clampScroll(targetScrollRef.current + dy * 0.95)
-        lastTouchY = cy
+        return
       }
+      const dy = lastTouchY - cy
+      const dtMs = Math.max(1, now - lastTouchTime)
+      const instVel = dy / dtMs
+      touchVelPxPerMs = touchVelPxPerMs * 0.45 + instVel * 0.55
+
+      // Only return to boarding pass on a deliberate pull-down that STARTED at the very top
+      if (touchStartedAtTop && cy - touchStartY > 130 && dy < 0) {
+        isTouchDragging = false
+        momentumVel = 0
+        transitionGate(false, false)
+        return
+      }
+      targetScrollRef.current = clampScroll(targetScrollRef.current + dy * 1.08)
+      lastTouchY = cy
+      lastTouchTime = now
     }
 
-    // Responsive concave Halo width at screen height yFrac (0=top, 1=bottom) - matches base-universal & reference image
-    const haloHalfWidthAt = (yFrac: number) => {
-      const yf = clamp(yFrac, 0, 1.05)
-      if (vw < 640) {
-        const topHalf = vw * 0.36
-        const bottomHalf = vw * 0.56
-        return topHalf + (bottomHalf - topHalf) * Math.pow(yf, 1.65)
+    const onTouchEnd = () => {
+      if (!isTouchDragging) return
+      isTouchDragging = false
+      const stale = performance.now() - lastTouchTime > 90
+      if (!stale && enteredRef.current && !emailModalOpenRef.current) {
+        momentumVel = clamp(touchVelPxPerMs * 16.667 * 1.15, -72, 72)
       }
-      const topHalf = Math.min(vw * 0.17, 200)
-      const bottomHalf = Math.min(vw * 0.45, 570)
-      return topHalf + (bottomHalf - topHalf) * Math.pow(yf, 1.75)
+      touchVelPxPerMs = 0
+    }
+
+    // Sweeping concave Halo curve matching reference silhouette (exact match with halo-gpu-canvas.tsx!)
+    const haloHalfWidthAt = (yFrac: number) => {
+      const yf = clamp(yFrac, 0, 1.08)
+      if (vw < 640) {
+        const topHalf = vw * 0.28
+        const bottomHalf = vw * 0.54
+        return topHalf + (bottomHalf - topHalf) * Math.pow(yf, 1.55)
+      }
+      const topHalf = Math.min(vw * 0.145, 185)
+      const bottomHalf = Math.min(vw * 0.47, 600)
+      return topHalf + (bottomHalf - topHalf) * Math.pow(yf, 1.8)
+    }
+
+    // Smooth C∞ perspective mapping along the concave Halo surface (strictly monotonic, 1:1 near center)
+    const mapHaloY = (d: number, isMobile: boolean) => {
+      const focal = isMobile ? 0.47 : 0.48
+      const k = isMobile ? 0.38 : 0.54
+      const eps = 0.25
+      const negPart = 0.5 * (Math.sqrt(d * d + eps * eps) - d - eps)
+      return focal + d / (1 + k * negPart)
     }
 
     const renderSpaceAndHalo = (scrollPx: number) => {
@@ -650,12 +779,13 @@ export function SpacePortfolio() {
       buildHaloPath()
       ctx.clip()
 
-      // Curved atmospheric depth gradient along the inner Halo wall
+      // Curved atmospheric depth gradient along the inner Halo wall (fades into top deep space)
       const surfaceGrad = ctx.createLinearGradient(0, vh, 0, 0)
-      surfaceGrad.addColorStop(0, '#366da8')
-      surfaceGrad.addColorStop(0.32, '#1b4174')
-      surfaceGrad.addColorStop(0.66, '#0d224a')
-      surfaceGrad.addColorStop(1, '#050e24')
+      surfaceGrad.addColorStop(0, 'rgba(54, 109, 168, 0.94)')
+      surfaceGrad.addColorStop(0.32, 'rgba(27, 65, 116, 0.92)')
+      surfaceGrad.addColorStop(0.68, 'rgba(13, 34, 74, 0.85)')
+      surfaceGrad.addColorStop(0.9, 'rgba(5, 14, 36, 0.56)')
+      surfaceGrad.addColorStop(1, 'rgba(5, 14, 36, 0.3)')
       ctx.fillStyle = surfaceGrad
       ctx.fillRect(0, 0, vw, vh)
 
@@ -689,7 +819,7 @@ export function SpacePortfolio() {
         ctx.restore()
       })
 
-      // Scrolling curved latitude arcs hugging the inner cylinder (compresses smoothly toward top!)
+      // Strongly arched latitude ribs hugging the concave cylinder bowl
       const ribCount = 10
       ctx.lineWidth = 1
       for (let i = 0; i < ribCount; i++) {
@@ -697,8 +827,8 @@ export function SpacePortfolio() {
         const yf = Math.pow(vBase, 0.74)
         const y = yf * vh
         const hw = haloHalfWidthAt(yf)
-        const arcDip = 10 + yf * 32
-        const alpha = (0.06 + yf * 0.16) * clamp(yf * 2.2, 0, 1)
+        const arcDip = 18 + yf * 62
+        const alpha = (0.07 + yf * 0.18) * clamp(yf * 2.2, 0, 1)
         ctx.strokeStyle = `rgba(186, 226, 255, ${alpha.toFixed(3)})`
         ctx.beginPath()
         ctx.moveTo(centerX - hw, y)
@@ -723,11 +853,15 @@ export function SpacePortfolio() {
 
       ctx.restore()
 
-      // Luminous curved left & right Halo edges
+      // Luminous curved left & right Halo edges (soft fade into distant top space)
       ctx.save()
-      ctx.shadowColor = 'rgba(130, 198, 255, 0.52)'
+      const rimStroke = ctx.createLinearGradient(0, vh, 0, 0)
+      rimStroke.addColorStop(0, 'rgba(198, 230, 255, 0.58)')
+      rimStroke.addColorStop(0.75, 'rgba(198, 230, 255, 0.48)')
+      rimStroke.addColorStop(1, 'rgba(198, 230, 255, 0.2)')
+      ctx.shadowColor = 'rgba(130, 198, 255, 0.48)'
       ctx.shadowBlur = 16
-      ctx.strokeStyle = 'rgba(198, 230, 255, 0.56)'
+      ctx.strokeStyle = rimStroke
       ctx.lineWidth = 1.6
       ctx.beginPath()
       for (let i = 0; i <= sampleSteps; i++) {
@@ -748,92 +882,78 @@ export function SpacePortfolio() {
       ctx.restore()
     }
 
-    // ZERO-REFLOW GENTLE TRAPEZIUM WARP:
-    // Preserves the exact original concave Halo curve while warping cards into a crisp
-    // trapezium along the rails with minimal forward tilt for effortless reading!
-    const updateHaloRows = (scrollPx: number, rollDeg: number, speed: number) => {
+    // Exact Halo-locked centered trapezoid:
+    // Both top & bottom card edges sample haloHalfWidthAt directly and share the EXACT same centerline
+    // as the GPU/Canvas2D Halo (`haloShiftX`), so cards NEVER spill out, drift off-center, or break the Halo shape!
+    const updateHaloRows = (scrollPx: number, haloShiftX: number) => {
+      const currentRows = rowsRef.current
       const isMobile = vw < 640
-      const focalY = vh * (isMobile ? 0.45 : 0.47)
-      const baseShiftX = isMobile ? 0 : -smoothMouseX * 16 + tiltOffsetX
-      const railFill = 0.94
-      const warpPull = reducedMotion ? 0 : clamp(speed * 0.04, 0, 0.12)
+      const railFill = isMobile ? 0.88 : 0.86
       let closestIdx = 0
       let closestDist = Infinity
 
-      for (let i = 0; i < rows.length; i++) {
+      for (let i = 0; i < currentRows.length; i++) {
         const el = rowRefs.current[i]
         if (!el) continue
         const naturalY = rowOffsetsRef.current[i] ?? 0
-        const w = Math.max(1, rowWidthsRef.current[i] ?? 660)
+        const natTop = rowTopsRef.current[i] ?? naturalY - 60
+        const natBot = rowBotsRef.current[i] ?? naturalY + 60
+        const w = Math.max(1, rowWidthsRef.current[i] ?? (isMobile ? 324 : 620))
         const h = Math.max(1, rowHeightsRef.current[i] ?? 120)
         const delta = naturalY - scrollPx
-
-        let screenY: number
-        if (delta < 0) {
-          const t = -delta / vh
-          screenY = focalY - vh * (t / (1 + 0.36 * t))
-        } else {
-          screenY = focalY + delta
-        }
-
-        const yf = clamp(screenY / vh, -0.1, 1.15)
-        // Smooth gentle vertical scale: readable near center/bottom, foreshortened near top
-        const vScale =
-          clamp(
-            (isMobile ? 0.72 : 0.58) + (isMobile ? 0.3 : 0.46) * Math.pow(clamp(yf, 0, 1.05), 0.75),
-            0.46,
-            1.06
-          ) *
-          (1 - warpPull * clamp(1 - yf * 0.45, 0.35, 1))
-        const hScaled = h * vScale
-
-        // Exact original Halo half-widths at this card's top & bottom edges
-        const yTop = screenY - hScaled * 0.5
-        const yBot = screenY + hScaled * 0.5
-        const warpNarrow = 1 - warpPull * clamp(1 - yf * 0.5, 0.3, 1) * 0.65
-        const wTopRaw = Math.max(24, haloHalfWidthAt(yTop / vh) * railFill * warpNarrow)
-        const wBotRaw = Math.max(wTopRaw, haloHalfWidthAt(yBot / vh) * railFill * warpNarrow)
-
-        // Blend taper so cards stay a crisp readable trapezium without tilting too far forward!
-        const wAvg = (wTopRaw + wBotRaw) * 0.5
-        const taperStrength = isMobile
-          ? 0.42 + 0.38 * clamp(1 - yf, 0, 1)
-          : 0.48 + 0.44 * clamp(1 - yf, 0, 1)
-        const wTop = Math.max(24, wAvg - (wAvg - wTopRaw) * taperStrength)
-        const wBot = Math.max(wTop, wAvg + (wBotRaw - wAvg) * taperStrength)
-
-        // Depth factor: 1.0 near foreground, smoothly dropping off toward distant upper Halo!
-        const depthFactor = clamp(0.24 + yf * 0.88, 0.24, 1.05)
-        const rowShiftX = baseShiftX * depthFactor
-        const rotateY = reducedMotion || isMobile ? 0 : rollDeg * depthFactor * 0.6
-
-        const topFade = yf < 0.16 ? clamp((yf + 0.04) / 0.2, 0, 1) : 1
-        const botFade = yf > 0.88 ? clamp((1.08 - yf) / 0.2, 0, 1) : 1
-        const opacity = topFade * botFade
-
-        if (reducedMotion) {
-          const avgScale = clamp(wAvg / (w * 0.5), 0.4, 1.08)
-          el.style.transform = `translate3d(calc(-50% + ${rowShiftX.toFixed(1)}px), ${(screenY - h * 0.5).toFixed(1)}px, 0) scale3d(${avgScale.toFixed(3)}, ${avgScale.toFixed(3)}, 1)`
-        } else {
-          // Closed-form projective homography mapping card corners onto a clean isosceles trapezium
-          const sX = (4 * wTop * wBot) / (w * (wBot + wTop))
-          const sY = hScaled / h
-          const tY = (hScaled * 0.5) * (wTop - wBot) / (wBot + wTop)
-          const k = (2 / h) * (wBot - wTop) / (wBot + wTop)
-
-          el.style.transform = `translate3d(calc(-50% + ${rowShiftX.toFixed(1)}px), ${(screenY - h * 0.5).toFixed(1)}px, 0) perspective(1100px) rotateY(${rotateY.toFixed(2)}deg) matrix3d(${sX.toFixed(5)},0,0,0,0,${sY.toFixed(5)},0,${(-k).toFixed(6)},0,0,1,0,0,${tY.toFixed(2)},0,1)`
-        }
-
-        el.style.opacity = opacity.toFixed(3)
-        el.style.visibility = opacity < 0.02 ? 'hidden' : 'visible'
-        el.style.pointerEvents = opacity > 0.35 ? 'auto' : 'none'
-        el.style.zIndex = String(Math.round(100 - Math.abs(yf - 0.5) * 60))
 
         const dist = Math.abs(delta)
         if (dist < closestDist) {
           closestDist = dist
-          closestIdx = rows[i].sectorIdx
+          closestIdx = currentRows[i].sectorIdx
         }
+
+        const yTop = mapHaloY((natTop - scrollPx) / vh, isMobile) * vh
+        const yBot = mapHaloY((natBot - scrollPx) / vh, isMobile) * vh
+        const screenY = (yTop + yBot) * 0.5
+        const yf = screenY / vh
+
+        const topFade = yf < 0.2 ? clamp((yf - 0.02) / 0.18, 0, 1) : 1
+        const botFade = yf > 0.9 ? clamp((1.1 - yf) / 0.2, 0, 1) : 1
+        const opacity = topFade * botFade
+
+        if (opacity < 0.015) {
+          if (!rowHiddenRef.current[i]) {
+            el.style.opacity = '0'
+            el.style.visibility = 'hidden'
+            el.style.pointerEvents = 'none'
+            rowHiddenRef.current[i] = true
+          }
+          continue
+        }
+        rowHiddenRef.current[i] = false
+
+        const hScaled = Math.max(4, yBot - yTop)
+        const railTop = haloHalfWidthAt(yTop / vh)
+        const railBot = haloHalfWidthAt(yBot / vh)
+        // Mobile untouched; on laptop/desktop, slightly soften the trapezoid slant while keeping all 4 corners strictly inside the Halo rails
+        const wTop = Math.max(24, railTop * (isMobile ? railFill : 0.9))
+        const wBotFull = Math.max(wTop, railBot * railFill)
+        const wBot = isMobile ? wBotFull : wTop + (wBotFull - wTop) * 0.65
+        const wAvg = (wTop + wBot) * 0.5
+
+        if (reducedMotion) {
+          const avgScale = clamp(wAvg / (w * 0.5), 0.4, 1.08)
+          el.style.transform = `translate3d(calc(-50% + ${haloShiftX.toFixed(1)}px), ${(screenY - h * 0.5).toFixed(1)}px, 0) scale3d(${avgScale.toFixed(3)}, ${avgScale.toFixed(3)}, 1)`
+        } else {
+          // Exact projective homography locked directly onto the Halo's top & bottom rail widths
+          const sX = (4 * wTop * wBot) / (w * (wBot + wTop))
+          const sY = hScaled / h
+          const tY = ((hScaled * 0.5) * (wTop - wBot)) / (wBot + wTop)
+          const k = ((2 / h) * (wBot - wTop)) / (wBot + wTop)
+
+          el.style.transform = `translate3d(calc(-50% + ${haloShiftX.toFixed(1)}px), ${(screenY - h * 0.5).toFixed(1)}px, 0) matrix3d(${sX.toFixed(5)},0,0,0,0,${sY.toFixed(5)},0,${(-k).toFixed(6)},0,0,1,0,0,${tY.toFixed(2)},0,1)`
+        }
+
+        el.style.opacity = opacity.toFixed(3)
+        el.style.visibility = 'visible'
+        el.style.pointerEvents = opacity > 0.35 ? 'auto' : 'none'
+        el.style.zIndex = String(Math.round(100 - Math.abs(yf - 0.5) * 60))
       }
 
       if (closestIdx !== lastReportedSector) {
@@ -848,10 +968,12 @@ export function SpacePortfolio() {
       targetScrollRef.current = floor
       smoothScroll = floor
       smoothSpeed = 0
+      momentumVel = 0
       smoothMouseX = 0
       tiltOffsetX = 0
+      rowHiddenRef.current = []
       measureRows()
-      updateHaloRows(floor, 0, 0)
+      updateHaloRows(floor, 0)
     }
 
     let lastTs = performance.now()
@@ -866,64 +988,97 @@ export function SpacePortfolio() {
       lastTs = now
       time += dt
 
-      if (autoPilotRef.current && enteredRef.current && !emailModalOpenRef.current) {
-        targetScrollRef.current += (reducedMotion ? 0.45 : 0.78) * dt
+      // Inertial touch flick deceleration after finger lift
+      if (!isTouchDragging && Math.abs(momentumVel) > 0.08 && enteredRef.current && !emailModalOpenRef.current) {
+        targetScrollRef.current = clampScroll(targetScrollRef.current + momentumVel * dt)
+        if (targetScrollRef.current <= minScroll() || targetScrollRef.current >= maxScrollRef.current) {
+          momentumVel = 0
+        } else {
+          momentumVel *= Math.pow(0.94, dt)
+        }
+      } else if (Math.abs(momentumVel) <= 0.08) {
+        momentumVel = 0
+      }
+
+      if (autoPilotRef.current && enteredRef.current && !emailModalOpenRef.current && !isTouchDragging) {
+        targetScrollRef.current += (reducedMotion ? 0.5 : 0.88) * dt
         if (targetScrollRef.current > maxScrollRef.current + 120) {
           targetScrollRef.current = minScroll()
         }
       }
 
-      // Frame-rate independent smooth damping (butter smooth on 60Hz, 120Hz, 144Hz+!)
+      // Snappy finger tracking during touch drag; silky smooth damping during coast/wheel
       const prev = smoothScroll
-      const lerpFactor = 1 - Math.pow(1 - (reducedMotion ? 0.24 : 0.1), dt)
+      const baseLerp = reducedMotion ? 0.3 : isTouchDragging ? 0.44 : 0.19
+      const lerpFactor = 1 - Math.pow(1 - baseLerp, dt)
       smoothScroll += (targetScrollRef.current - smoothScroll) * lerpFactor
-      const instSpeed = (Math.abs(smoothScroll - prev) / Math.max(dt, 0.2)) * 0.14
-      smoothSpeed += (instSpeed - smoothSpeed) * (1 - Math.pow(0.82, dt))
+      if (Math.abs(targetScrollRef.current - smoothScroll) < 0.05) {
+        smoothScroll = targetScrollRef.current
+      }
+      const instSpeed = (Math.abs(smoothScroll - prev) / Math.max(dt, 0.2)) * 0.12
+      smoothSpeed += (instSpeed - smoothSpeed) * (1 - Math.pow(0.8, dt))
 
-      const mouseLerp = 1 - Math.pow(0.93, dt)
+      const mouseLerp = 1 - Math.pow(0.92, dt)
       smoothMouseX += (mouse.x - smoothMouseX) * mouseLerp
 
       if (!isDragging) {
         tiltOffsetX *= Math.pow(0.92, dt)
       }
 
+      const isMobFrame = vw < 640
+      const effMouseX = isMobFrame ? 0 : smoothMouseX
+      const effTiltX = isMobFrame ? 0 : tiltOffsetX
+      const haloShiftX = -effMouseX * 10 + effTiltX * 0.55
+
       const pScale = reducedMotion ? 0 : 1
-      const rollDeg = clamp((-smoothMouseX * 8 - tiltOffsetX * 0.5) * pScale, -16, 16)
+      const rollDeg = clamp((-effMouseX * 8 - effTiltX * 0.5) * pScale, -16, 16)
 
       if (gpu) {
         gpu.render({
           time: reducedMotion ? 0 : time / 60,
           scrollPx: smoothScroll,
           speed: reducedMotion ? 0 : smoothSpeed,
-          mouseX: smoothMouseX,
-          tiltX: tiltOffsetX,
+          mouseX: effMouseX,
+          tiltX: effTiltX,
           width: vw,
           height: vh,
         })
       } else {
         renderSpaceAndHalo(smoothScroll)
       }
-      updateHaloRows(smoothScroll, rollDeg, smoothSpeed)
+      updateHaloRows(smoothScroll, haloShiftX)
 
-      const minS = minScroll()
-      const span = Math.max(1, maxScrollRef.current - minS)
-      const pct = clamp(((smoothScroll - minS) / span) * 100, 0, 100)
-      if (hudProgressRef.current) hudProgressRef.current.textContent = `${Math.round(pct)}%`
-      if (hudSpeedRef.current) hudSpeedRef.current.textContent = `${smoothSpeed.toFixed(1)}×`
-      if (hudProgressFillRef.current) {
-        hudProgressFillRef.current.style.transform = `scaleY(${(pct / 100).toFixed(4)})`
-      }
+      // Skip hidden desktop-only HUD DOM writes on mobile/tablet
+      if (vw >= 1024) {
+        const minS = minScroll()
+        const span = Math.max(1, maxScrollRef.current - minS)
+        const pct = clamp(((smoothScroll - minS) / span) * 100, 0, 100)
+        const pctText = `${Math.round(pct)}%`
+        const speedText = `${smoothSpeed.toFixed(1)}×`
+        if (pctText !== lastPctText && hudProgressRef.current) {
+          hudProgressRef.current.textContent = pctText
+          lastPctText = pctText
+        }
+        if (speedText !== lastSpeedText && hudSpeedRef.current) {
+          hudSpeedRef.current.textContent = speedText
+          lastSpeedText = speedText
+        }
+        if (hudProgressFillRef.current) {
+          hudProgressFillRef.current.style.transform = `scaleY(${(pct / 100).toFixed(4)})`
+        }
 
-      if (hudHorizonRef.current) {
-        hudHorizonRef.current.setAttribute(
-          'transform',
-          `rotate(${(-rollDeg).toFixed(2)} 32 32)`
-        )
-      }
-      if (hudAngleTextRef.current) {
+        if (hudHorizonRef.current) {
+          hudHorizonRef.current.setAttribute(
+            'transform',
+            `rotate(${(-rollDeg).toFixed(2)} 32 32)`
+          )
+        }
         const rRound = Math.round(rollDeg)
-        const sign = rRound > 0 ? '+' : ''
-        hudAngleTextRef.current.textContent = `${sign}${rRound}°`
+        const angleText = `${rRound > 0 ? '+' : ''}${rRound}°`
+        if (angleText !== lastAngleText && hudAngleTextRef.current) {
+          hudAngleTextRef.current.textContent = angleText
+          lastAngleText = angleText
+        }
       }
     }
 
@@ -933,7 +1088,9 @@ export function SpacePortfolio() {
     crawlStage.addEventListener('pointerdown', onPointerDown)
     window.addEventListener('pointerup', onPointerUp)
     window.addEventListener('touchstart', onTouchStart, { passive: true })
-    window.addEventListener('touchmove', onTouchMove, { passive: true })
+    window.addEventListener('touchmove', onTouchMove, { passive: false })
+    window.addEventListener('touchend', onTouchEnd, { passive: true })
+    window.addEventListener('touchcancel', onTouchEnd, { passive: true })
     window.addEventListener('resize', resize)
 
     rafId = window.requestAnimationFrame(animate)
@@ -942,6 +1099,7 @@ export function SpacePortfolio() {
       isDisposed = true
       window.cancelAnimationFrame(rafId)
       snapOverviewRef.current = null
+      measureRowsRef.current = null
       morphHandleRef.current?.cancel()
       morphHandleRef.current = null
       ro?.disconnect()
@@ -953,29 +1111,53 @@ export function SpacePortfolio() {
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('touchstart', onTouchStart)
       window.removeEventListener('touchmove', onTouchMove)
+      window.removeEventListener('touchend', onTouchEnd)
+      window.removeEventListener('touchcancel', onTouchEnd)
       window.removeEventListener('resize', resize)
     }
-  }, [rows, useGpu, transitionGate])
+  }, [useGpu, transitionGate])
 
   return (
-    <div className="relative w-full min-h-screen bg-[#020510] text-[#eef4fc]">
+    <div className="fixed inset-0 w-full h-screen-safe overflow-hidden bg-[#020510] text-[#eef4fc]">
       {/* Responsive top bar (revealed once user enters Halo view) */}
       <header
-        className={`fixed top-0 left-0 right-0 z-30 px-2.5 sm:px-6 pt-2.5 sm:pt-4 pointer-events-none halo-ui-layer ${
+        className={`fixed top-0 left-0 right-0 z-30 px-2.5 sm:px-6 pt-[max(0.625rem,env(safe-area-inset-top))] sm:pt-4 pointer-events-none halo-ui-layer ${
           entered ? 'halo-ui-visible' : 'halo-ui-hidden'
         }`}
       >
-        <div className="max-w-5xl mx-auto flex items-center justify-between sm:grid sm:grid-cols-[1fr_auto_1fr] gap-2">
-          <div className="hidden sm:block" aria-hidden="true" />
+        <div className="max-w-5xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-2">
+          <div aria-hidden="true" />
           <div className={`flex justify-center ${entered ? 'pointer-events-auto' : 'pointer-events-none'}`}>
             <TopContactBar onEmailClick={() => setEmailModalOpen(true)} />
           </div>
-          <div className={`flex justify-end ${entered ? 'pointer-events-auto' : 'pointer-events-none'}`}>
+          <div className={`flex justify-end items-center gap-1 sm:gap-2 ${entered ? 'pointer-events-auto' : 'pointer-events-none'}`}>
+            <button
+              type="button"
+              onClick={toggleAudio}
+              aria-pressed={audioEnabled}
+              aria-label={audioEnabled ? 'Turn sound off' : 'Turn sound on'}
+              title={audioEnabled ? 'Sound On' : 'Sound Off'}
+              className={`hud-glass rounded-full px-2.5 sm:px-3.5 py-2 text-xs font-medium inline-flex items-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-[#7ec4f8] focus-visible:outline-offset-2 ${
+                audioEnabled ? 'text-white border-[#7ec4f8]/50' : 'text-[#c8daf0] hover:text-white'
+              }`}
+            >
+              {audioEnabled ? (
+                <>
+                  <Volume2 className="w-3.5 h-3.5 text-[#7ec4f8]" aria-hidden="true" />
+                  <span className="hidden sm:inline">Sound On</span>
+                </>
+              ) : (
+                <>
+                  <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Sound Off</span>
+                </>
+              )}
+            </button>
             <button
               type="button"
               onClick={() => setAutoPilot((prev) => !prev)}
               aria-label={autoPilot ? 'Pause Auto-Pilot' : 'Start Auto-Pilot'}
-              className={`hud-glass rounded-full px-3 sm:px-3.5 py-2 text-xs font-medium inline-flex items-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-[#7ec4f8] focus-visible:outline-offset-2 ${
+              className={`hud-glass rounded-full px-2.5 sm:px-3.5 py-2 text-xs font-medium inline-flex items-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-[#7ec4f8] focus-visible:outline-offset-2 ${
                 autoPilot ? 'text-white border-[#7ec4f8]/50' : 'text-[#c8daf0] hover:text-white'
               }`}
             >
@@ -1159,13 +1341,14 @@ export function SpacePortfolio() {
 
           {/* Bottom sector indicator (only place sectors appear, scrollable on narrow phones) */}
           <footer
-            className={`fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-[calc(100vw-20px)] halo-ui-layer ${
+            className={`fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] sm:bottom-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-[calc(100vw-20px)] halo-ui-layer ${
               entered ? 'halo-ui-visible' : 'halo-ui-hidden'
             }`}
           >
             <nav
+              data-native-scroll="true"
               aria-label="Portfolio sectors"
-              className={`hud-glass rounded-full p-1 flex items-center gap-0.5 sm:gap-1 shadow-[0_12px_36px_rgba(0,0,0,0.42)] overflow-x-auto ${
+              className={`hud-glass rounded-full p-1 flex items-center gap-0.5 sm:gap-1 shadow-[0_12px_36px_rgba(0,0,0,0.42)] overflow-x-auto touch-pan-x ${
                 entered ? 'pointer-events-auto' : 'pointer-events-none'
               }`}
             >

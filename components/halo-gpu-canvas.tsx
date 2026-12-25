@@ -59,12 +59,12 @@ float noise(vec2 p) {
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
-// 5-octave fractional Brownian motion (fBM)
-float fbm(vec2 p) {
+// 4-octave fractional Brownian motion (fBM) for primary nebula/clouds
+float fbm4(vec2 p) {
   float v = 0.0;
   float a = 0.5;
   mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 4; i++) {
     v += a * noise(p);
     p = rot * p * 2.03 + vec2(1.7, 9.2);
     a *= 0.5;
@@ -72,17 +72,30 @@ float fbm(vec2 p) {
   return v;
 }
 
-// Exact same concave Halo half-width curve as base-universal & the reference image (0=top, 1=bottom) in CSS px
-float haloHalfWidthAt(float yf, float vw) {
-  yf = clamp(yf, 0.0001, 1.05);
-  if (vw < 640.0) {
-    float topHalf = vw * 0.36;
-    float botHalf = vw * 0.56;
-    return topHalf + (botHalf - topHalf) * pow(yf, 1.65);
+// Lighter 3-octave fBM for secondary domain warps & detail — big mobile GPU win
+float fbm3(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+  for (int i = 0; i < 3; i++) {
+    v += a * noise(p);
+    p = rot * p * 2.05 + vec2(3.1, 7.4);
+    a *= 0.5;
   }
-  float topHalf = min(vw * 0.17, 200.0);
-  float botHalf = min(vw * 0.45, 570.0);
-  return topHalf + (botHalf - topHalf) * pow(yf, 1.75);
+  return v;
+}
+
+// Sweeping concave Halo curve matching reference silhouette — curved narrow top with generous readable mid zone
+float haloHalfWidthAt(float yf, float vw) {
+  yf = clamp(yf, 0.0001, 1.08);
+  if (vw < 640.0) {
+    float topHalf = vw * 0.28;
+    float botHalf = vw * 0.54;
+    return topHalf + (botHalf - topHalf) * pow(yf, 1.55);
+  }
+  float topHalf = min(vw * 0.145, 185.0);
+  float botHalf = min(vw * 0.47, 600.0);
+  return topHalf + (botHalf - topHalf) * pow(yf, 1.8);
 }
 
 // Crisp twinkling star grid layer with smooth velocity warp streaks (zero grid jumping)
@@ -132,17 +145,17 @@ void main() {
   float distSpine = gr.y - spine;
 
   vec2 wPos = vec2(gr.x * 2.4, distSpine * 3.6) + vec2(u_time * 0.004, 0.0);
-  float wx = fbm(wPos + vec2(1.7, 4.3)) - 0.5;
-  float wy = fbm(wPos + vec2(9.2, 2.8)) - 0.5;
-  float cloud = fbm(vec2(gr.x * 3.6 + wx * 1.4, distSpine * 4.8 + wy * 1.4));
-  float fine = fbm(vec2(gr.x * 8.5 + wx * 2.0, distSpine * 9.5 + wy * 1.8));
+  float wx = fbm3(wPos + vec2(1.7, 4.3)) - 0.5;
+  float wy = fbm3(wPos + vec2(9.2, 2.8)) - 0.5;
+  float cloud = fbm4(vec2(gr.x * 3.6 + wx * 1.4, distSpine * 4.8 + wy * 1.4));
+  float fine = fbm3(vec2(gr.x * 8.5 + wx * 2.0, distSpine * 9.5 + wy * 1.8));
 
   float broadEnv = exp(-(distSpine * distSpine) / 0.058);
   float tightEnv = exp(-(distSpine * distSpine) / 0.013);
   float coreEnv = exp(-(gr.x * gr.x) / 0.22) * exp(-(distSpine * distSpine) / 0.018);
 
   // Dark carved molecular dust rift down the Milky Way spine
-  float dustN = fbm(vec2(gr.x * 4.6 + wy * 1.6 + 11.4, distSpine * 7.2 + wx * 1.1 + 3.2));
+  float dustN = fbm3(vec2(gr.x * 4.6 + wy * 1.6 + 11.4, distSpine * 7.2 + wx * 1.1 + 3.2));
   float dustEnv = exp(-(distSpine * distSpine) / 0.008);
   float dustMask = clamp(1.0 - max(0.0, dustN - 0.36) * 2.35 * dustEnv, 0.12, 1.0);
 
@@ -176,38 +189,42 @@ void main() {
 
   if (haloMask > 0.001) {
     float hx = (px.x - centerX) / max(hw, 1.0); // -1..1 across ring width
-    // Non-linear vertical texture coordinate compresses higher up the curved ring!
-    float hy = pow(max(uv.y, 0.01), 0.72) * 3.1 + u_scroll * 0.00145;
+    // Cylindrical cross-axis arc: textures & clouds dip strongly inward like a real curved bowl!
+    float bowlDip = (hx * hx) * 0.24 * mix(0.65, 1.35, uv.y);
+    float hy = pow(max(uv.y, 0.01), 0.72) * 3.1 + bowlDip + u_scroll * 0.00145;
 
-    // Flowing real-time atmospheric cloud decks & ocean marbling on the Halo surface
-    vec2 hPos = vec2(hx * 2.1, hy * 1.6);
-    float hw1 = fbm(hPos + vec2(u_time * 0.006, 0.0)) - 0.5;
-    float hCloud = fbm(hPos * 1.7 + vec2(hw1 * 1.3, hy * 0.3));
-    float hOcean = fbm(hPos * 1.15 - vec2(hw1 * 0.9, 2.4));
+    // Flowing real-time atmospheric cloud decks & ocean marbling hugging the curved ring surface
+    vec2 hPos = vec2(hx * 2.15, hy * 1.62);
+    float hw1 = fbm3(hPos + vec2(u_time * 0.006, 0.0)) - 0.5;
+    float hCloud = fbm4(hPos * 1.7 + vec2(hw1 * 1.35, hy * 0.35));
+    float hOcean = fbm3(hPos * 1.15 - vec2(hw1 * 0.9, 2.4));
 
-    vec3 haloBase = mix(vec3(0.21, 0.43, 0.66), vec3(0.035, 0.095, 0.215), smoothstep(0.05, 0.92, 1.0 - uv.y));
-    // Ocean depth & swirling white-blue atmospheric clouds
-    haloBase = mix(haloBase, haloBase * 0.58, smoothstep(0.45, 0.76, hOcean));
-    haloBase += vec3(0.68, 0.85, 0.98) * pow(clamp(hCloud * 1.15, 0.0001, 1.0), 2.1) * (0.22 + uv.y * 0.26);
+    vec3 haloBase = mix(vec3(0.24, 0.47, 0.72), vec3(0.028, 0.078, 0.19), smoothstep(0.04, 0.92, 1.0 - uv.y));
+    // Ocean depth & swirling white-cyan atmospheric cloud bands
+    haloBase = mix(haloBase, haloBase * 0.52, smoothstep(0.42, 0.76, hOcean));
+    haloBase += vec3(0.72, 0.88, 1.0) * pow(clamp(hCloud * 1.18, 0.0001, 1.0), 2.0) * (0.24 + uv.y * 0.28);
 
-    // Subtle cylindrical rim lighting (brighter near both concave edges)
-    float rim = pow(max(abs(hx), 0.0001), 2.6);
-    haloBase += vec3(0.42, 0.72, 0.98) * rim * (0.28 + warp * 0.14);
+    // Stronger cylindrical curvature lighting (luminous curved rims, recessed deep center)
+    float rim = pow(max(abs(hx), 0.0001), 2.2);
+    haloBase += vec3(0.44, 0.76, 1.0) * rim * (0.34 + warp * 0.16);
 
-    // Curved latitude segment arcs dipping downward at center, scrolling smoothly up & compressing
-    float ribPhase = fract(hy * 2.8 + (hx * hx) * 0.09);
-    float rib = (1.0 - smoothstep(0.0, 0.025, abs(ribPhase - 0.5))) * (0.08 + uv.y * 0.14);
-    haloBase += vec3(0.72, 0.88, 1.0) * rib;
+    // Strongly arched latitude segment ribs hugging the concave cylinder bowl
+    float ribPhase = fract(hy * 2.55);
+    float rib = (1.0 - smoothstep(0.0, 0.026, abs(ribPhase - 0.5))) * (0.09 + uv.y * 0.16);
+    haloBase += vec3(0.76, 0.9, 1.0) * rib;
 
-    // Slight darkening down center spine for effortless text readability
-    haloBase *= mix(0.74, 1.04, smoothstep(0.0, 0.95, abs(hx)));
+    // Deeper darkening down the recessed center spine so the ring reads unmistakably curved
+    haloBase *= mix(0.68, 1.08, smoothstep(0.0, 0.96, abs(hx)));
 
-    col = mix(col, haloBase, haloMask * 0.92);
+    // Gentle atmospheric cosmic fade toward the far top so deep space & Milky Way shine through
+    float topCosmicFade = smoothstep(0.0, 0.20, uv.y);
+    col = mix(col, haloBase, haloMask * mix(0.44, 0.94, topCosmicFade));
   }
 
-  // Luminous atmospheric scattering glow hugging both concave Halo rims
-  float rimGlow = exp(-abs(edgeDist) * 0.08) * (0.58 + warp * 0.24);
-  float rimCore = exp(-abs(edgeDist) * 0.65) * 0.72;
+  // Luminous atmospheric scattering glow hugging both concave Halo rims (softly fading into top space)
+  float rimFade = mix(0.38, 1.0, smoothstep(0.0, 0.22, uv.y));
+  float rimGlow = exp(-abs(edgeDist) * 0.08) * (0.58 + warp * 0.24) * rimFade;
+  float rimCore = exp(-abs(edgeDist) * 0.65) * 0.72 * rimFade;
   col += vec3(0.60, 0.84, 1.0) * rimGlow * 0.42;
   col += vec3(0.84, 0.94, 1.0) * rimCore * 0.62;
 
@@ -297,7 +314,7 @@ export function createGpuHaloRenderer(
       if (!gl) return
       cssW = width
       cssH = height
-      const scale = Math.min(dpr, 1.5)
+      const scale = width < 640 ? Math.min(dpr, 1.0) : Math.min(dpr, 1.35)
       canvas.width = Math.max(1, Math.floor(width * scale))
       canvas.height = Math.max(1, Math.floor(height * scale))
       gl.viewport(0, 0, canvas.width, canvas.height)

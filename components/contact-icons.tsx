@@ -9,7 +9,7 @@ function HuggingFaceLogo({ className = 'w-5 h-5' }: { className?: string }) {
     <svg
       viewBox="0 0 24 24"
       fill="currentColor"
-      className={className}
+      className={`${className} scale-[0.88]`}
       aria-hidden="true"
     >
       <path d={siHuggingface.path} />
